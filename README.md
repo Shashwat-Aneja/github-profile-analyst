@@ -93,3 +93,5 @@ Repeat `--exclude-repository "website-*"` to exclude short repository names from
 `Language Stars` aggregates stars by primary language within the selected repository population. Unspecified-language stars and repository counts disclose coverage; these stars reconcile with Total Stars. Most Used Language continues to rank repository counts.
 
 `--exclude-disabled` removes repositories marked disabled by GitHub before selected repository metrics and rankings. Missing flags mean false; malformed flags fail when this filter is requested. Account-level public repository counts retain their account scope.
+
+`--star-concentration` adds the top repository’s share of selected stars plus starred and zero-star repository counts. A zero-star/empty population reports null for the share. All selected repository filters apply before these diagnostics; default output remains unchanged.
