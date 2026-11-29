@@ -81,9 +81,13 @@ def request_with_retry(client, url, **options):
                 raise
 
 
-def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None):
+def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False):
     """Fetch profile statistics and all public repositories with bounded requests."""
     validate_username(username)
+    if not isinstance(star_concentration, bool):
+        raise ValueError("star_concentration must be a boolean.")
+    if not isinstance(exclude_disabled, bool):
+        raise ValueError("exclude_disabled must be a boolean.")
     cutoff = None
     if pushed_since is not None:
         if not isinstance(pushed_since, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", pushed_since):
@@ -159,6 +163,10 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
 
     if exclude_forks:
         repos_data = [repository for repository in repos_data if not repository.get("fork", False)]
+    if exclude_disabled:
+        if any(not isinstance(repository.get("disabled", False), bool) for repository in repos_data):
+            raise ValueError("Repository disabled metadata must be boolean.")
+        repos_data = [repository for repository in repos_data if not repository.get("disabled", False)]
     if exclude_archived:
         repos_data = [repository for repository in repos_data if not repository.get("archived", False)]
     repos_data = [repo for repo in repos_data if repo.get("stargazers_count", 0) >= min_stars]
@@ -235,6 +243,13 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
         "Most Used Language": most_used_language,
     }
 
+    if star_concentration:
+        counts = [repo.get("stargazers_count", 0) for repo in repos_data]
+        top_stars = max(counts, default=0)
+        summary["Star Concentration"] = {"top_repository_stars": top_stars,
+            "top_repository_share_percent": top_stars / total_stars * 100 if total_stars else None,
+            "starred_repositories": sum(value > 0 for value in counts),
+            "zero_star_repositories": sum(value == 0 for value in counts)}
     if top_repositories:
         if any(not isinstance(repo.get("name"), str) or not repo["name"].strip() for repo in repos_data):
             raise ValueError("Repository ranking requires non-empty repository names.")
@@ -291,11 +306,17 @@ def main(argv=None):
     parser.add_argument("--timeout-seconds", type=float, default=API_TIMEOUT_SECONDS, help="Per-request network timeout, greater than zero and at most 120 seconds")
     parser.add_argument("--exclude-repository", action="append", default=[], help="Exclude matching short repository names using case-insensitive fnmatch (repeatable)")
     parser.add_argument("--pushed-since", help="Include repositories pushed on or after this UTC date (YYYY-MM-DD)")
+    parser.add_argument("--exclude-disabled", action="store_true", help="Exclude repositories disabled by GitHub from selected metrics")
+    parser.add_argument("--star-concentration", action="store_true", help="Disclose top-repository star share and starred/zero-star population")
     args = parser.parse_args(argv)
     if not args.json:
         print("Fetching GitHub data...")
     try:
         options = {}
+        if args.star_concentration:
+            options["star_concentration"] = True
+        if args.exclude_disabled:
+            options["exclude_disabled"] = True
         if args.pushed_since is not None:
             options["pushed_since"] = args.pushed_since
         if os.environ.get("GITHUB_TOKEN"):
