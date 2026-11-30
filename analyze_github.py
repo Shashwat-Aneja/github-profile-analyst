@@ -6,7 +6,7 @@ import json
 import os
 import re
 import math
-from fnmatch import fnmatchcase
+from fnmatch import translate
 
 import requests
 
@@ -118,7 +118,7 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
         raise ValueError("timeout_seconds must be a finite duration from 0 exclusive to 120 seconds.")
     if exclude_repositories is not None and (not isinstance(exclude_repositories, (list, tuple, set)) or len(exclude_repositories) > 100 or any(not isinstance(pattern, str) or not pattern.strip() or len(pattern) > 200 for pattern in exclude_repositories)):
         raise ValueError("exclude_repositories must contain at most 100 non-empty name patterns of up to 200 characters.")
-    excluded_names = [pattern.strip().casefold() for pattern in exclude_repositories or []]
+    excluded_names = [re.compile(translate(pattern.strip()), re.IGNORECASE) for pattern in exclude_repositories or []]
     client = session or requests
     api_url = f"https://api.github.com/users/{username}"
     repos_url = f"{api_url}/repos"
@@ -188,7 +188,7 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
     if excluded_names:
         if any(not isinstance(repo.get("name"), str) or not repo["name"].strip() for repo in repos_data):
             raise ValueError("Repository name exclusions require non-empty repository names.")
-        repos_data = [repo for repo in repos_data if not any(fnmatchcase(repo["name"].casefold(), pattern) for pattern in excluded_names)]
+        repos_data = [repo for repo in repos_data if not any(pattern.fullmatch(repo["name"]) for pattern in excluded_names)]
     if cutoff is not None:
         selected = []
         for repo in repos_data:
