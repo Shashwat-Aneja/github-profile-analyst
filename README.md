@@ -95,3 +95,5 @@ Repeat `--exclude-repository "website-*"` to exclude short repository names from
 `--exclude-disabled` removes repositories marked disabled by GitHub before selected repository metrics and rankings. Missing flags mean false; malformed flags fail when this filter is requested. Account-level public repository counts retain their account scope.
 
 `--star-concentration` adds the top repository’s share of selected stars plus starred and zero-star repository counts. A zero-star/empty population reports null for the share. All selected repository filters apply before these diagnostics; default output remains unchanged.
+
+Repository exclusion globs preserve character-class and wildcard semantics during case-insensitive matching. Patterns are translated before applying regex case insensitivity; expanding Unicode case folds cannot turn an exclusion such as `[ß]` into an unintended match for the valid repository name `s`.
