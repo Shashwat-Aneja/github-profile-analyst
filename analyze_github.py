@@ -81,9 +81,11 @@ def request_with_retry(client, url, **options):
                 raise
 
 
-def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False):
+def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0):
     """Fetch profile statistics and all public repositories with bounded requests."""
     validate_username(username)
+    if isinstance(min_forks, bool) or not isinstance(min_forks, int) or min_forks < 0:
+        raise ValueError("min_forks must be a non-negative integer.")
     if not isinstance(star_concentration, bool):
         raise ValueError("star_concentration must be a boolean.")
     if not isinstance(exclude_disabled, bool):
@@ -170,6 +172,10 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
     if exclude_archived:
         repos_data = [repository for repository in repos_data if not repository.get("archived", False)]
     repos_data = [repo for repo in repos_data if repo.get("stargazers_count", 0) >= min_stars]
+    if min_forks:
+        if any(isinstance(repo.get("forks_count"), bool) or not isinstance(repo.get("forks_count"), int) or repo["forks_count"] < 0 for repo in repos_data):
+            raise ValueError("Minimum-fork filtering requires non-negative integer forks_count metadata.")
+        repos_data = [repo for repo in repos_data if repo["forks_count"] >= min_forks]
     if selected_languages:
         repos_data = [repo for repo in repos_data if (repo.get("language") or "").casefold() in selected_languages]
     if selected_topics:
@@ -308,11 +314,14 @@ def main(argv=None):
     parser.add_argument("--pushed-since", help="Include repositories pushed on or after this UTC date (YYYY-MM-DD)")
     parser.add_argument("--exclude-disabled", action="store_true", help="Exclude repositories disabled by GitHub from selected metrics")
     parser.add_argument("--star-concentration", action="store_true", help="Disclose top-repository star share and starred/zero-star population")
+    parser.add_argument("--min-forks", type=int, default=0, help="Include only repositories with at least N forks")
     args = parser.parse_args(argv)
     if not args.json:
         print("Fetching GitHub data...")
     try:
         options = {}
+        if args.min_forks:
+            options["min_forks"] = args.min_forks
         if args.star_concentration:
             options["star_concentration"] = True
         if args.exclude_disabled:
