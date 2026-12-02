@@ -81,8 +81,10 @@ def request_with_retry(client, url, **options):
                 raise
 
 
-def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0):
+def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0, include_filter_context=False):
     """Fetch profile statistics and all public repositories with bounded requests."""
+    if not isinstance(include_filter_context, bool):
+        raise ValueError("include_filter_context must be a boolean.")
     validate_username(username)
     if isinstance(min_forks, bool) or not isinstance(min_forks, int) or min_forks < 0:
         raise ValueError("min_forks must be a non-negative integer.")
@@ -265,6 +267,12 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
              "language": repo.get("language"), "url": repo.get("html_url")}
             for repo in ranked[:top_repositories]
         ]
+    if include_filter_context:
+        summary["Filters"] = {"exclude_forks": exclude_forks, "exclude_archived": exclude_archived,
+            "exclude_disabled": exclude_disabled, "min_stars": min_stars, "min_forks": min_forks,
+            "languages": sorted(selected_languages), "topics": sorted(selected_topics),
+            "licenses": sorted(selected_licenses), "exclude_repositories": sorted({pattern.strip() for pattern in exclude_repositories or []}),
+            "pushed_since": pushed_since}
     return summary
 
 
@@ -315,11 +323,14 @@ def main(argv=None):
     parser.add_argument("--exclude-disabled", action="store_true", help="Exclude repositories disabled by GitHub from selected metrics")
     parser.add_argument("--star-concentration", action="store_true", help="Disclose top-repository star share and starred/zero-star population")
     parser.add_argument("--min-forks", type=int, default=0, help="Include only repositories with at least N forks")
+    parser.add_argument("--include-filter-context", action="store_true", help="Disclose normalized selection filters alongside profile metrics")
     args = parser.parse_args(argv)
     if not args.json:
         print("Fetching GitHub data...")
     try:
         options = {}
+        if args.include_filter_context:
+            options["include_filter_context"] = True
         if args.min_forks:
             options["min_forks"] = args.min_forks
         if args.star_concentration:

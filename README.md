@@ -99,3 +99,5 @@ Repeat `--exclude-repository "website-*"` to exclude short repository names from
 Repository exclusion globs preserve character-class and wildcard semantics during case-insensitive matching. Patterns are translated before applying regex case insensitivity; expanding Unicode case folds cannot turn an exclusion such as `[ß]` into an unintended match for the valid repository name `s`.
 
 `--min-forks N` / `min_forks=N` includes repositories with at least N forks in every selected aggregate and ranking. Zero preserves existing behavior; positive thresholds require trustworthy non-negative `forks_count` metadata rather than treating missing data as zero. Combines with existing fork/archive/language/star filters.
+
+`--include-filter-context` / `include_filter_context=True` adds normalized `Filters` to the summary and JSON export, making selected-population metrics interpretable later. It records selection flags and normalized names/bounds, never the authentication token or request headers. Disabled by default for existing output compatibility.
