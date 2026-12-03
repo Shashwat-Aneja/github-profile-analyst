@@ -81,7 +81,7 @@ def request_with_retry(client, url, **options):
                 raise
 
 
-def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0, include_filter_context=False):
+def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0, include_filter_context=False, pushed_before=None):
     """Fetch profile statistics and all public repositories with bounded requests."""
     if not isinstance(include_filter_context, bool):
         raise ValueError("include_filter_context must be a boolean.")
@@ -97,6 +97,13 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
         if not isinstance(pushed_since, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", pushed_since):
             raise ValueError("pushed_since must be a YYYY-MM-DD date.")
         cutoff = date.fromisoformat(pushed_since)
+    upper_cutoff = None
+    if pushed_before is not None:
+        if not isinstance(pushed_before, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", pushed_before):
+            raise ValueError("pushed_before must be a YYYY-MM-DD date.")
+        upper_cutoff = date.fromisoformat(pushed_before)
+    if cutoff is not None and upper_cutoff is not None and cutoff > upper_cutoff:
+        raise ValueError("pushed_since cannot follow pushed_before.")
     if not isinstance(min_stars, int) or isinstance(min_stars, bool) or min_stars < 0:
         raise ValueError("min_stars must be a non-negative integer.")
     if languages is not None and (not isinstance(languages, (list, tuple, set)) or any(not isinstance(value, str) or not value.strip() for value in languages)):
@@ -197,7 +204,7 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
         if any(not isinstance(repo.get("name"), str) or not repo["name"].strip() for repo in repos_data):
             raise ValueError("Repository name exclusions require non-empty repository names.")
         repos_data = [repo for repo in repos_data if not any(pattern.fullmatch(repo["name"]) for pattern in excluded_names)]
-    if cutoff is not None:
+    if cutoff is not None or upper_cutoff is not None:
         selected = []
         for repo in repos_data:
             stamp = repo.get("pushed_at")
@@ -211,7 +218,8 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
                 raise ValueError("Repository pushed_at must be an offset-aware timestamp.") from exc
             if instant.tzinfo is None or instant.utcoffset() is None:
                 raise ValueError("Repository pushed_at must include a UTC offset.")
-            if instant.astimezone(timezone.utc).date() >= cutoff:
+            pushed_date = instant.astimezone(timezone.utc).date()
+            if (cutoff is None or pushed_date >= cutoff) and (upper_cutoff is None or pushed_date <= upper_cutoff):
                 selected.append(repo)
         repos_data = selected
     total_stars = sum(repo.get("stargazers_count", 0) for repo in repos_data)
@@ -272,7 +280,7 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
             "exclude_disabled": exclude_disabled, "min_stars": min_stars, "min_forks": min_forks,
             "languages": sorted(selected_languages), "topics": sorted(selected_topics),
             "licenses": sorted(selected_licenses), "exclude_repositories": sorted({pattern.strip() for pattern in exclude_repositories or []}),
-            "pushed_since": pushed_since}
+            "pushed_since": pushed_since, "pushed_before": pushed_before}
     return summary
 
 
@@ -324,11 +332,14 @@ def main(argv=None):
     parser.add_argument("--star-concentration", action="store_true", help="Disclose top-repository star share and starred/zero-star population")
     parser.add_argument("--min-forks", type=int, default=0, help="Include only repositories with at least N forks")
     parser.add_argument("--include-filter-context", action="store_true", help="Disclose normalized selection filters alongside profile metrics")
+    parser.add_argument("--pushed-before", help="Include repositories pushed on or before this inclusive UTC date")
     args = parser.parse_args(argv)
     if not args.json:
         print("Fetching GitHub data...")
     try:
         options = {}
+        if args.pushed_before is not None:
+            options["pushed_before"] = args.pushed_before
         if args.include_filter_context:
             options["include_filter_context"] = True
         if args.min_forks:
