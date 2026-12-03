@@ -101,3 +101,5 @@ Repository exclusion globs preserve character-class and wildcard semantics durin
 `--min-forks N` / `min_forks=N` includes repositories with at least N forks in every selected aggregate and ranking. Zero preserves existing behavior; positive thresholds require trustworthy non-negative `forks_count` metadata rather than treating missing data as zero. Combines with existing fork/archive/language/star filters.
 
 `--include-filter-context` / `include_filter_context=True` adds normalized `Filters` to the summary and JSON export, making selected-population metrics interpretable later. It records selection flags and normalized names/bounds, never the authentication token or request headers. Disabled by default for existing output compatibility.
+
+`--pushed-before YYYY-MM-DD` / `pushed_before` adds an inclusive UTC upper bound, optionally paired with `--pushed-since`. Inverted or invalid windows fail before requests. Offset-aware timestamps are converted to UTC; repositories without a push timestamp are excluded while a bound is active. All metrics/rankings use the selected window, which is recorded in optional filter context.
