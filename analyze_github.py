@@ -85,6 +85,9 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
     """Fetch profile statistics and all public repositories with bounded requests."""
     if not isinstance(include_filter_context, bool):
         raise ValueError("include_filter_context must be a boolean.")
+    for name, value in (("exclude_forks", exclude_forks), ("exclude_archived", exclude_archived)):
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} must be a boolean.")
     validate_username(username)
     if isinstance(min_forks, bool) or not isinstance(min_forks, int) or min_forks < 0:
         raise ValueError("min_forks must be a non-negative integer.")

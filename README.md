@@ -103,3 +103,5 @@ Repository exclusion globs preserve character-class and wildcard semantics durin
 `--include-filter-context` / `include_filter_context=True` adds normalized `Filters` to the summary and JSON export, making selected-population metrics interpretable later. It records selection flags and normalized names/bounds, never the authentication token or request headers. Disabled by default for existing output compatibility.
 
 `--pushed-before YYYY-MM-DD` / `pushed_before` adds an inclusive UTC upper bound, optionally paired with `--pushed-since`. Inverted or invalid windows fail before requests. Offset-aware timestamps are converted to UTC; repositories without a push timestamp are excluded while a bound is active. All metrics/rankings use the selected window, which is recorded in optional filter context.
+
+Python `exclude_forks` and `exclude_archived` now require actual booleans, matching the other selection-mode flags. Values such as the string `"false"` are rejected before requests instead of silently acting as truthy filters and changing the reported population. CLI behavior is unchanged.
