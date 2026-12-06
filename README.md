@@ -105,3 +105,5 @@ Repository exclusion globs preserve character-class and wildcard semantics durin
 `--pushed-before YYYY-MM-DD` / `pushed_before` adds an inclusive UTC upper bound, optionally paired with `--pushed-since`. Inverted or invalid windows fail before requests. Offset-aware timestamps are converted to UTC; repositories without a push timestamp are excluded while a bound is active. All metrics/rankings use the selected window, which is recorded in optional filter context.
 
 Python `exclude_forks` and `exclude_archived` now require actual booleans, matching the other selection-mode flags. Values such as the string `"false"` are rejected before requests instead of silently acting as truthy filters and changing the reported population. CLI behavior is unchanged.
+
+`--max-stars N` / `max_stars=N` adds an inclusive upper star bound, at least the existing minimum. All selected aggregates/rankings use the same star window; optional filter context records the ceiling. This allows analysis without dominant outlier repositories.
