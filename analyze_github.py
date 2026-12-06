@@ -81,7 +81,7 @@ def request_with_retry(client, url, **options):
                 raise
 
 
-def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0, include_filter_context=False, pushed_before=None):
+def fetch_github_data(username, session=None, exclude_forks=False, exclude_archived=False, token=None, min_stars=0, languages=None, topics=None, top_repositories=0, licenses=None, max_pages=None, timeout_seconds=API_TIMEOUT_SECONDS, exclude_repositories=None, pushed_since=None, exclude_disabled=False, star_concentration=False, min_forks=0, include_filter_context=False, pushed_before=None, max_stars=None):
     """Fetch profile statistics and all public repositories with bounded requests."""
     if not isinstance(include_filter_context, bool):
         raise ValueError("include_filter_context must be a boolean.")
@@ -109,6 +109,8 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
         raise ValueError("pushed_since cannot follow pushed_before.")
     if not isinstance(min_stars, int) or isinstance(min_stars, bool) or min_stars < 0:
         raise ValueError("min_stars must be a non-negative integer.")
+    if max_stars is not None and (isinstance(max_stars, bool) or not isinstance(max_stars, int) or max_stars < min_stars):
+        raise ValueError("max_stars must be an integer at least min_stars.")
     if languages is not None and (not isinstance(languages, (list, tuple, set)) or any(not isinstance(value, str) or not value.strip() for value in languages)):
         raise ValueError("languages must be a collection of non-empty language names.")
     selected_languages = {value.strip().casefold() for value in languages or []}
@@ -184,6 +186,8 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
     if exclude_archived:
         repos_data = [repository for repository in repos_data if not repository.get("archived", False)]
     repos_data = [repo for repo in repos_data if repo.get("stargazers_count", 0) >= min_stars]
+    if max_stars is not None:
+        repos_data = [repo for repo in repos_data if repo.get("stargazers_count", 0) <= max_stars]
     if min_forks:
         if any(isinstance(repo.get("forks_count"), bool) or not isinstance(repo.get("forks_count"), int) or repo["forks_count"] < 0 for repo in repos_data):
             raise ValueError("Minimum-fork filtering requires non-negative integer forks_count metadata.")
@@ -284,6 +288,8 @@ def fetch_github_data(username, session=None, exclude_forks=False, exclude_archi
             "languages": sorted(selected_languages), "topics": sorted(selected_topics),
             "licenses": sorted(selected_licenses), "exclude_repositories": sorted({pattern.strip() for pattern in exclude_repositories or []}),
             "pushed_since": pushed_since, "pushed_before": pushed_before}
+    if include_filter_context and max_stars is not None:
+        summary["Filters"]["max_stars"] = max_stars
     return summary
 
 
@@ -336,11 +342,14 @@ def main(argv=None):
     parser.add_argument("--min-forks", type=int, default=0, help="Include only repositories with at least N forks")
     parser.add_argument("--include-filter-context", action="store_true", help="Disclose normalized selection filters alongside profile metrics")
     parser.add_argument("--pushed-before", help="Include repositories pushed on or before this inclusive UTC date")
+    parser.add_argument("--max-stars", type=int, help="Include repositories at or below this inclusive star ceiling, at least --min-stars")
     args = parser.parse_args(argv)
     if not args.json:
         print("Fetching GitHub data...")
     try:
         options = {}
+        if args.max_stars is not None:
+            options["max_stars"] = args.max_stars
         if args.pushed_before is not None:
             options["pushed_before"] = args.pushed_before
         if args.include_filter_context:
