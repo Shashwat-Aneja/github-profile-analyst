@@ -107,3 +107,5 @@ Repository exclusion globs preserve character-class and wildcard semantics durin
 Python `exclude_forks` and `exclude_archived` now require actual booleans, matching the other selection-mode flags. Values such as the string `"false"` are rejected before requests instead of silently acting as truthy filters and changing the reported population. CLI behavior is unchanged.
 
 `--max-stars N` / `max_stars=N` adds an inclusive upper star bound, at least the existing minimum. All selected aggregates/rankings use the same star window; optional filter context records the ceiling. This allows analysis without dominant outlier repositories.
+
+--min-size-kb N / min_size_kb=N filters all selected repository metrics by an inclusive GitHub-reported size floor in KB. Positive floors require trustworthy non-negative integer size metadata and appear in optional filter context. This is GitHub repository metadata, not a measurement of the current working tree; default zero preserves prior selection.
